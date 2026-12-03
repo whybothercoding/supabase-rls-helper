@@ -1,6 +1,6 @@
 name: 'RLS Audit'
 description: 'Fail CI when Supabase RLS SQL has common gaps — RLS never enabled, no WITH CHECK on INSERT, etc.'
-author: 'IndieGoWeb Ltd'
+author: 'whybothercoding'
 branding:
   icon: 'shield'
   color: 'green'

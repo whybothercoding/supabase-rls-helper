@@ -51,7 +51,7 @@
   ],
   "license": "MIT",
   "type": "commonjs",
-  "author": "Theo / IndieGoWeb Ltd",
+  "author": "whybothercoding",
   "allowScripts": {
     "fsevents@2.3.3": true
   }
