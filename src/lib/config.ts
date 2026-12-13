@@ -42,9 +42,23 @@ export async function getApiKey(): Promise<string> {
   ]);
 
   try {
-    saveConfig({ openaiApiKey: apiKey.trim() });
+    const existing = loadConfig() ?? {};
+    saveConfig({ ...existing, openaiApiKey: apiKey.trim() });
   } catch {
     console.warn('Warning: could not save API key to config file.');
   }
   return apiKey.trim();
+}
+
+export function getBaseUrl(): string | undefined {
+  return process.env.OPENAI_BASE_URL?.trim() || loadConfig()?.openaiBaseUrl?.trim() || undefined;
+}
+
+export function getModel(override?: string): string {
+  return (
+    override?.trim() ||
+    process.env.OPENAI_MODEL?.trim() ||
+    loadConfig()?.model?.trim() ||
+    'gpt-4.1-mini'
+  );
 }

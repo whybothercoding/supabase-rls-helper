@@ -1,26 +1,31 @@
 import chalk from 'chalk';
 import * as fs from 'fs-extra';
-import { saveConfig, loadConfig, CONFIG_FILE } from '../lib/config';
+import { saveConfig, loadConfig, getBaseUrl, getModel, CONFIG_FILE } from '../lib/config';
 
 export function configShowCommand(): void {
   const envKey = process.env.OPENAI_API_KEY;
+  const config = loadConfig();
+
   if (envKey) {
     console.log(chalk.dim('Source:'), chalk.cyan('OPENAI_API_KEY environment variable'));
     console.log(chalk.dim('Key:   '), maskKey(envKey));
-    return;
-  }
-
-  const config = loadConfig();
-  if (!config?.openaiApiKey) {
+  } else if (!config?.openaiApiKey) {
     console.log(chalk.yellow('No API key configured.'));
     console.log(
       chalk.dim(`Run ${chalk.cyan('rls config set <key>')} to store one, or set OPENAI_API_KEY.`)
     );
-    return;
+  } else {
+    console.log(chalk.dim('Source:'), chalk.cyan(CONFIG_FILE));
+    console.log(chalk.dim('Key:   '), maskKey(config.openaiApiKey));
   }
 
-  console.log(chalk.dim('Source:'), chalk.cyan(CONFIG_FILE));
-  console.log(chalk.dim('Key:   '), maskKey(config.openaiApiKey));
+  const baseUrl = getBaseUrl();
+  if (baseUrl) {
+    const urlSource = process.env.OPENAI_BASE_URL ? 'OPENAI_BASE_URL' : CONFIG_FILE;
+    console.log(chalk.dim('Base URL:'), chalk.cyan(baseUrl), chalk.dim(`(${urlSource})`));
+  }
+
+  console.log(chalk.dim('Model:   '), chalk.cyan(getModel()));
 }
 
 export function configSetCommand(key: string): void {
@@ -29,7 +34,8 @@ export function configSetCommand(key: string): void {
     console.error(chalk.red('Error: API key cannot be empty'));
     process.exit(1);
   }
-  saveConfig({ openaiApiKey: trimmed });
+  const existing = loadConfig() ?? {};
+  saveConfig({ ...existing, openaiApiKey: trimmed });
   console.log(chalk.green(`✓ API key saved to ${CONFIG_FILE}`));
   console.log(chalk.dim('Key:'), maskKey(trimmed));
 }

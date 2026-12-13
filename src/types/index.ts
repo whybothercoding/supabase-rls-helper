@@ -21,7 +21,9 @@ export interface TemplateOptions {
 }
 
 export interface Config {
-  openaiApiKey: string;
+  openaiApiKey?: string;
+  openaiBaseUrl?: string;
+  model?: string;
 }
 
 // ── audit ─────────────────────────────────────────────────────────────────────
