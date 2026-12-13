@@ -30,7 +30,7 @@ CREATE POLICY "Tenant isolation — select"
   USING (
     organisation_id = (
       SELECT organisation_id FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
     )
   );
 
@@ -40,7 +40,7 @@ CREATE POLICY "Tenant isolation — insert"
   WITH CHECK (
     organisation_id = (
       SELECT organisation_id FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
     )
   );
 
@@ -50,13 +50,13 @@ CREATE POLICY "Tenant isolation — update"
   USING (
     organisation_id = (
       SELECT organisation_id FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
     )
   )
   WITH CHECK (
     organisation_id = (
       SELECT organisation_id FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
     )
   );
 
@@ -66,6 +66,6 @@ CREATE POLICY "Tenant isolation — delete"
   USING (
     organisation_id = (
       SELECT organisation_id FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
     )
   );

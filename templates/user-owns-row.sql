@@ -19,20 +19,20 @@ ALTER TABLE YOUR_TABLE_NAME ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Users can view own rows"
   ON YOUR_TABLE_NAME
   FOR SELECT
-  USING (YOUR_OWNER_COLUMN = auth.uid());
+  USING (YOUR_OWNER_COLUMN = (select auth.uid()));
 
 CREATE POLICY "Users can insert own rows"
   ON YOUR_TABLE_NAME
   FOR INSERT
-  WITH CHECK (YOUR_OWNER_COLUMN = auth.uid());
+  WITH CHECK (YOUR_OWNER_COLUMN = (select auth.uid()));
 
 CREATE POLICY "Users can update own rows"
   ON YOUR_TABLE_NAME
   FOR UPDATE
-  USING (YOUR_OWNER_COLUMN = auth.uid())
-  WITH CHECK (YOUR_OWNER_COLUMN = auth.uid());
+  USING (YOUR_OWNER_COLUMN = (select auth.uid()))
+  WITH CHECK (YOUR_OWNER_COLUMN = (select auth.uid()));
 
 CREATE POLICY "Users can delete own rows"
   ON YOUR_TABLE_NAME
   FOR DELETE
-  USING (YOUR_OWNER_COLUMN = auth.uid());
+  USING (YOUR_OWNER_COLUMN = (select auth.uid()));

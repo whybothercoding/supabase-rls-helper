@@ -32,7 +32,7 @@ CREATE POLICY "Team members can read"
     EXISTS (
       SELECT 1 FROM team_members
       WHERE team_members.team_id = YOUR_TABLE_NAME.team_id
-        AND team_members.user_id = auth.uid()
+        AND team_members.user_id = (select auth.uid())
     )
   );
 
@@ -43,7 +43,7 @@ CREATE POLICY "Team members can insert"
     EXISTS (
       SELECT 1 FROM team_members
       WHERE team_members.team_id = YOUR_TABLE_NAME.team_id
-        AND team_members.user_id = auth.uid()
+        AND team_members.user_id = (select auth.uid())
     )
   );
 
@@ -54,14 +54,14 @@ CREATE POLICY "Team members can update"
     EXISTS (
       SELECT 1 FROM team_members
       WHERE team_members.team_id = YOUR_TABLE_NAME.team_id
-        AND team_members.user_id = auth.uid()
+        AND team_members.user_id = (select auth.uid())
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM team_members
       WHERE team_members.team_id = YOUR_TABLE_NAME.team_id
-        AND team_members.user_id = auth.uid()
+        AND team_members.user_id = (select auth.uid())
     )
   );
 
@@ -72,6 +72,6 @@ CREATE POLICY "Team members can delete"
     EXISTS (
       SELECT 1 FROM team_members
       WHERE team_members.team_id = YOUR_TABLE_NAME.team_id
-        AND team_members.user_id = auth.uid()
+        AND team_members.user_id = (select auth.uid())
     )
   );

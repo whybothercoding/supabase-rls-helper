@@ -66,7 +66,7 @@ describe('auditSources — individual rules', () => {
   it('does not flag an INSERT policy that has WITH CHECK', () => {
     const sql = `
       ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
-      CREATE POLICY "p" ON posts FOR INSERT WITH CHECK (user_id = auth.uid());
+      CREATE POLICY "p" ON posts FOR INSERT WITH CHECK (user_id = (select auth.uid()));
     `;
     const findings = auditSources([{ sourceFile: 'a.sql', sql }]);
     expect(rule(findings, 'insert-using-invalid')).toHaveLength(0);
@@ -76,7 +76,7 @@ describe('auditSources — individual rules', () => {
   it('does not flag an UPDATE policy with USING but no WITH CHECK — Postgres reuses USING as the implicit check', () => {
     const sql = `
       ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
-      CREATE POLICY "p" ON posts FOR UPDATE USING (user_id = auth.uid());
+      CREATE POLICY "p" ON posts FOR UPDATE USING (user_id = (select auth.uid()));
     `;
     const findings = auditSources([{ sourceFile: 'a.sql', sql }]);
     expect(findings).toHaveLength(0);
@@ -105,6 +105,54 @@ describe('auditSources — individual rules', () => {
       CREATE POLICY "p" ON posts FOR SELECT USING (true);
     `;
     const findings = auditSources([{ sourceFile: 'a.sql', sql }]);
+    expect(findings).toHaveLength(0);
+  });
+
+  it('flags bare auth.uid(), auth.jwt(), and auth.role() as unwrapped-auth-call warnings', () => {
+    const sql = `
+      ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY "uid" ON posts FOR SELECT USING (user_id = auth.uid());
+      CREATE POLICY "jwt" ON posts FOR INSERT WITH CHECK ((auth.jwt() ->> 'role') = 'admin');
+      CREATE POLICY "role" ON posts FOR DELETE USING (auth.role() = 'authenticated');
+    `;
+    const findings = rule(auditSources([{ sourceFile: 'a.sql', sql }]), 'unwrapped-auth-call');
+    expect(findings).toHaveLength(3);
+    expect(findings.every((f) => f.severity === 'warning')).toBe(true);
+    expect(findings[0].message).toContain('initPlan');
+    expect(findings[0].message).toContain('(select auth.uid())');
+  });
+
+  it('does not flag auth calls wrapped in a scalar subquery (case-insensitive, whitespace-tolerant)', () => {
+    const sql = `
+      ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY "uid_lower" ON posts FOR SELECT USING (user_id = (select auth.uid()));
+      CREATE POLICY "uid_upper" ON posts FOR INSERT WITH CHECK (user_id = ( SELECT  auth.uid() ));
+      CREATE POLICY "jwt_multiline" ON posts FOR UPDATE
+        USING ((\n  SELECT\n    auth.jwt()\n) ->> 'role' = 'admin')
+        WITH CHECK ((select auth.role()) = 'authenticated');
+    `;
+    const findings = rule(auditSources([{ sourceFile: 'a.sql', sql }]), 'unwrapped-auth-call');
+    expect(findings).toHaveLength(0);
+  });
+
+  it('flags mixed clauses where one side is wrapped and the other is bare', () => {
+    const sql = `
+      ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY "mixed" ON posts FOR UPDATE
+        USING (user_id = (select auth.uid()))
+        WITH CHECK (user_id = auth.uid());
+    `;
+    const findings = rule(auditSources([{ sourceFile: 'a.sql', sql }]), 'unwrapped-auth-call');
+    expect(findings).toHaveLength(1);
+    expect(findings[0].policyName).toBe('mixed');
+  });
+
+  it('ignores auth.uid() inside string literals', () => {
+    const sql = `
+      ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY "literal" ON posts FOR SELECT USING (note = 'auth.uid()');
+    `;
+    const findings = rule(auditSources([{ sourceFile: 'a.sql', sql }]), 'unwrapped-auth-call');
     expect(findings).toHaveLength(0);
   });
 });

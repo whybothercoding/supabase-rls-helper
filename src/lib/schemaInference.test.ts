@@ -88,4 +88,14 @@ describe('inferSandboxSchema', () => {
     expect(result.supported).toBe(true);
     if (result.supported) expect(result.columns.note).toBe('text');
   });
+
+  it('recognizes owner column when auth.uid() is wrapped in (select auth.uid())', () => {
+    const policies = policiesFor(['CREATE POLICY "p" ON posts FOR SELECT USING ((select auth.uid()) = user_id)']);
+    const result = inferSandboxSchema(policies, 'posts');
+    expect(result.supported).toBe(true);
+    if (result.supported) {
+      expect(result.ownerColumn).toBe('user_id');
+      expect(result.columns.user_id).toBe('uuid');
+    }
+  });
 });

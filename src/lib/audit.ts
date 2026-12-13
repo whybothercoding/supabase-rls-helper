@@ -1,4 +1,4 @@
-import { splitStatements, stripComments } from './sqlStatements';
+import { scanSqlSegments, splitStatements, stripComments } from './sqlStatements';
 import { parseAlterRls, parsePolicy } from './policyParser';
 import { AuditFinding, FindingSeverity, ParsedPolicy, TableAudit } from '../types';
 
@@ -144,7 +144,53 @@ const unrestrictedWrite: Rule = (table) => {
   return findings;
 };
 
-const RULES: Rule[] = [noRlsEnabled, rlsEnabledNoPolicies, insertUsingIsInvalid, insertNoopWithoutCheck, unrestrictedWrite];
+const WRAPPED_AUTH_CALL_RE = /\(\s*select\s+auth\s*\.\s*(?:uid|jwt|role)\s*\(\s*\)\s*\)/gi;
+const BARE_AUTH_CALL_RE = /\bauth\s*\.\s*(uid|jwt|role)\s*\(\s*\)/gi;
+
+function findUnwrappedAuthCalls(expr: string | undefined): string[] {
+  if (!expr) return [];
+  const code = scanSqlSegments(expr)
+    .map((seg) => (seg.type === 'code' ? expr.slice(seg.start, seg.end) : ' '))
+    .join('');
+  const stripped = code.replace(WRAPPED_AUTH_CALL_RE, ' ');
+  const found: string[] = [];
+  let match: RegExpExecArray | null;
+  BARE_AUTH_CALL_RE.lastIndex = 0;
+  while ((match = BARE_AUTH_CALL_RE.exec(stripped)) !== null) {
+    found.push(`auth.${match[1].toLowerCase()}()`);
+  }
+  return found;
+}
+
+const unwrappedAuthCall: Rule = (table) => {
+  const findings: AuditFinding[] = [];
+  for (const policy of table.policies) {
+    const calls = new Set([
+      ...findUnwrappedAuthCalls(policy.using),
+      ...findUnwrappedAuthCalls(policy.withCheck),
+    ]);
+    if (calls.size === 0) continue;
+    const callList = Array.from(calls).join(', ');
+    findings.push({
+      rule: 'unwrapped-auth-call',
+      severity: 'warning',
+      table: table.table,
+      policyName: policy.name,
+      message: `Policy "${policy.name}" on "${table.table}" calls ${callList} without a scalar subquery — Postgres re-evaluates bare auth.*() per row instead of once per query via an initPlan. Wrap in (select auth.uid()) (or (select auth.jwt()) / (select auth.role())).`,
+      sourceFile: policy.sourceFile,
+    });
+  }
+  return findings;
+};
+
+const RULES: Rule[] = [
+  noRlsEnabled,
+  rlsEnabledNoPolicies,
+  insertUsingIsInvalid,
+  insertNoopWithoutCheck,
+  unrestrictedWrite,
+  unwrappedAuthCall,
+];
 
 export function auditTables(tables: Map<string, TableAudit>): AuditFinding[] {
   const findings: AuditFinding[] = [];

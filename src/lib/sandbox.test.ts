@@ -123,4 +123,24 @@ describe('verifyPolicies', () => {
     const report = await verifyPolicies('ALTER TABLE comments ENABLE ROW LEVEL SECURITY;', 'posts');
     expect(report.supported).toBe(false);
   });
+
+  it('enforces isolation identically when auth.uid() is wrapped in (select auth.uid())', async () => {
+    const sql = `
+      ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+      CREATE POLICY "select own" ON posts FOR SELECT USING ((select auth.uid()) = user_id);
+      CREATE POLICY "insert own" ON posts FOR INSERT WITH CHECK ((select auth.uid()) = user_id);
+      CREATE POLICY "update own" ON posts FOR UPDATE USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
+      CREATE POLICY "delete own" ON posts FOR DELETE USING ((select auth.uid()) = user_id);
+    `;
+    const report = await verifyPolicies(sql, 'posts');
+    expect(report.supported).toBe(true);
+    if (!report.supported) return;
+    expect(report.pass).toBe(true);
+    expect(report.findings.filter((f) => f.severity === 'critical')).toHaveLength(0);
+
+    const select = report.probes.filter((p) => p.operation === 'select');
+    expect(select.find((p) => p.identity === 'anon')?.detail).toBe('0 row(s) visible');
+    expect(select.find((p) => p.identity === 'userA')?.detail).toBe('1 row(s) visible');
+    expect(select.find((p) => p.identity === 'userB')?.detail).toBe('1 row(s) visible');
+  }, 20000);
 });

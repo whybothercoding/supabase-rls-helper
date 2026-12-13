@@ -25,7 +25,7 @@ CREATE POLICY "Admins can read all"
   USING (
     EXISTS (
       SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
         AND profiles.role = 'admin'
     )
   );
@@ -33,7 +33,7 @@ CREATE POLICY "Admins can read all"
 CREATE POLICY "Users can read all"
   ON YOUR_TABLE_NAME
   FOR SELECT
-  USING (auth.role() = 'authenticated');
+  USING ((select auth.role()) = 'authenticated');
 
 CREATE POLICY "Admins can insert"
   ON YOUR_TABLE_NAME
@@ -41,7 +41,7 @@ CREATE POLICY "Admins can insert"
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
         AND profiles.role = 'admin'
     )
   );
@@ -52,14 +52,14 @@ CREATE POLICY "Admins can update"
   USING (
     EXISTS (
       SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
         AND profiles.role = 'admin'
     )
   )
   WITH CHECK (
     EXISTS (
       SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
         AND profiles.role = 'admin'
     )
   );
@@ -70,7 +70,7 @@ CREATE POLICY "Admins can delete"
   USING (
     EXISTS (
       SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
+      WHERE profiles.id = (select auth.uid())
         AND profiles.role = 'admin'
     )
   );
