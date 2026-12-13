@@ -30,6 +30,11 @@ export const templatesList = [
     file: 'row-level-tenant-isolation.sql',
     description: 'Multi-tenant isolation by organisation_id',
   },
+  {
+    name: 'billing-user-read-service-write',
+    file: 'billing-user-read-service-write.sql',
+    description: 'Users can read own billing rows; writes are service_role-only (webhooks)',
+  },
 ];
 
 function getTemplatesDir(): string {

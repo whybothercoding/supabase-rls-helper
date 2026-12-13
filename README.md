@@ -41,19 +41,19 @@ ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Public can view published posts"
   ON posts
   FOR SELECT
-  USING (published = true OR user_id = auth.uid());
+  USING (published = true OR user_id = (select auth.uid()));
 
 -- Users can only insert their own posts
 CREATE POLICY "Users can create own posts"
   ON posts
   FOR INSERT
-  WITH CHECK (user_id = auth.uid());
+  WITH CHECK (user_id = (select auth.uid()));
 
 -- Users can only delete their own posts
 CREATE POLICY "Users can delete own posts"
   ON posts
   FOR DELETE
-  USING (user_id = auth.uid());
+  USING (user_id = (select auth.uid()));
 ```
 
 3. Save the output directly to a `.sql` file for version control:
@@ -66,7 +66,7 @@ rls generate --table posts --description "..." --output policies/posts.sql
 
 LLM output can be wrong. This tool doesn't just trust it — two independent layers check the SQL, neither of which needs an API key:
 
-**`rls audit`** is a deterministic static checker with zero LLM involvement. It parses SQL with a small hand-rolled tokenizer (not a regex hack — it correctly ignores semicolons and parens inside string/dollar-quoted literals) and flags real, Postgres-documented RLS footguns: policies defined with RLS never enabled, RLS enabled with zero policies (silently locks the table), a `FOR INSERT` policy that (invalidly) uses `USING` instead of `WITH CHECK`, and more. Every rule here is grounded in verified Postgres behavior, not assumption — see [`src/lib/audit.ts`](src/lib/audit.ts) for the reasoning behind each one, including a documented default-behavior correction that empirical testing (below) caught during development.
+**`rls audit`** is a deterministic static checker with zero LLM involvement. It parses SQL with a small hand-rolled tokenizer (not a regex hack — it correctly ignores semicolons and parens inside string/dollar-quoted literals) and flags real, Postgres-documented RLS footguns: policies defined with RLS never enabled, RLS enabled with zero policies (silently locks the table), a `FOR INSERT` policy that (invalidly) uses `USING` instead of `WITH CHECK`, and performance issues like `unwrapped-auth-call` (bare `auth.uid()`, `auth.jwt()`, or `auth.role()` calls not wrapped in `(select ...)`, which Postgres re-evaluates per row instead of once per query via an initPlan). Every rule here is grounded in verified Postgres behavior, not assumption — see [`src/lib/audit.ts`](src/lib/audit.ts) for the reasoning behind each one, including a documented default-behavior correction that empirical testing (below) caught during development.
 
 ```bash
 rls audit templates/                  # scan a directory recursively
@@ -96,7 +96,7 @@ Generate RLS policies from a plain-English description.
 | `--description <text>` | `-d` | Plain-English access rules | prompted |
 | `--columns <list>` | `-c` | Columns to provide as context | — |
 | `--output <file>` | `-o` | Save SQL to a file instead of stdout | — |
-| `--model <name>` | `-m` | OpenAI model to use | `gpt-4o-mini` |
+| `--model <name>` | `-m` | Model to use (overrides `OPENAI_MODEL` / config) | `gpt-4.1-mini` |
 | `--verify` | | Empirically test the generated policies in a local Postgres sandbox | off |
 | `--emit-tests` | | Write a portable regression-test SQL file alongside the output | off |
 
@@ -143,7 +143,7 @@ Explain an existing RLS policy in plain English.
 | Flag | Alias | Description | Default |
 |------|-------|-------------|---------|
 | `--sql <policy>` | `-s` | SQL policy to explain | prompted |
-| `--model <name>` | `-m` | OpenAI model to use | `gpt-4o-mini` |
+| `--model <name>` | `-m` | Model to use (overrides `OPENAI_MODEL` / config) | `gpt-4.1-mini` |
 
 ---
 
@@ -191,16 +191,32 @@ rls config clear           # Remove the stored key
 | `admin-full-access` | Users with an admin role have unrestricted access to all rows |
 | `team-based-access` | Users can only access rows that belong to their team |
 | `row-level-tenant-isolation` | Rows are scoped to a tenant ID; complete isolation between tenants |
+| `billing-user-read-service-write` | Authenticated users can read their own billing rows; writes are `service_role`-only (webhooks) |
 
 ## Configuration
 
-**Environment variable** — set `OPENAI_API_KEY` in your shell or `.env` file:
+**Environment variables** — set `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL` / `OPENAI_MODEL`) in your shell or `.env` file:
 
 ```bash
 export OPENAI_API_KEY=sk-...
+export OPENAI_MODEL=gpt-4.1-mini   # optional, defaults to gpt-4.1-mini
 ```
 
-**Config file** — on first run, if no key is found, the CLI prompts you to enter one and saves it to `~/.rls-helper/config.json`. Manage it directly with `rls config`:
+Any OpenAI-compatible endpoint works out of the box via `OPENAI_BASE_URL`:
+
+```bash
+# OpenRouter
+export OPENAI_BASE_URL=https://openrouter.ai/api/v1
+export OPENAI_API_KEY=sk-or-...
+export OPENAI_MODEL=openai/gpt-4.1-mini
+
+# Local Ollama
+export OPENAI_BASE_URL=http://localhost:11434/v1
+export OPENAI_API_KEY=ollama
+export OPENAI_MODEL=qwen2.5-coder:14b
+```
+
+**Config file** — on first run, if no key is found, the CLI prompts you to enter one and saves it to `~/.rls-helper/config.json` (which also accepts optional `openaiBaseUrl` and `model` fields). Manage it directly with `rls config`:
 
 ```bash
 rls config show      # see what's stored
