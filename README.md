@@ -4,7 +4,6 @@
 
 [![CI](https://github.com/whybothercoding/supabase-rls-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/whybothercoding/supabase-rls-helper/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![npm version](https://img.shields.io/npm/v/supabase-rls-helper.svg)](https://www.npmjs.com/package/supabase-rls-helper)
 
 ## What it does
 
@@ -18,8 +17,14 @@
 
 ## Installation
 
+Not published to npm yet: install from source (Node 22 or later).
+
 ```bash
-npm install -g supabase-rls-helper
+git clone https://github.com/whybothercoding/supabase-rls-helper.git
+cd supabase-rls-helper
+npm ci
+npm run build
+npm link
 ```
 
 ## Quick start
